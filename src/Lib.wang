@@ -1,0 +1,247 @@
+import jsonwire;
+
+pub class Client {
+    Ok: bool;
+    Host: string;
+    Port: int32;
+    Limit: int32;
+    TimeoutMs: int32;
+}
+pub class Request {
+    Ok: bool;
+    Wire: string;
+}
+pub class Response {
+    Ok: bool;
+    Status: int32;
+    Code: string;
+    Body: string;
+}
+fn Failure(status: int32, code: string) -> Response {
+    return new Response { Ok: false, Status: status, Code: code, Body: "" };
+}
+fn ValidHost(host: string) -> bool {
+    var b = host.AsBytes();
+    if (b.Len() == 0 || b.Len() > 253 || b[0] == 46 || b[b.Len()-1] == 46) { return false; }
+    var i: int32 = 0;
+    while (i < b.Len()) {
+        var c = b[i];
+        if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 46)) { return false; }
+        if (c == 46 && i+1 < b.Len() && b[i+1] == 46) { return false; }
+        i += 1;
+    }
+    return true;
+}
+fn Valid(client: Client) -> bool {
+    return client.Ok && ValidHost(client.Host) && client.Port > 0 && client.Port <= 65535 && client.Limit > 0 && client.Limit <= 16777216 && client.TimeoutMs > 0;
+}
+pub fn NewClient(host: string, port: int32, limit: int32, timeoutMs: int32) -> Client {
+    var ok = ValidHost(host) && port > 0 && port <= 65535 && limit > 0 && limit <= 16777216 && timeoutMs > 0;
+    return new Client { Ok: ok, Host: host, Port: port, Limit: limit, TimeoutMs: timeoutMs };
+}
+fn ValidIndex(index: string) -> bool {
+    var b = index.AsBytes();
+    if (b.Len() == 0 || b.Len() > 255 || b[0] == 45 || b[0] == 95 || b[0] == 46) { return false; }
+    var i: int32 = 0;
+    while (i < b.Len()) {
+        var c = b[i];
+        if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46)) { return false; }
+        i += 1;
+    }
+    return true;
+}
+fn EscapeId(id: string) -> string {
+    var data = id.AsBytes();
+    if (data.Len() == 0 || data.Len() > 512 || id == "." || id == "..") { return ""; }
+    var hex = "0123456789ABCDEF";
+    var result: string = "";
+    var i: int32 = 0;
+    while (i < data.Len()) {
+        var c = data[i];
+        if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 95 || c == 46 || c == 126) {
+            result = result + data.Slice(i, i+1).AsString();
+        } else { result = result + "%" + hex.Substr((c / 16) as int32, 1) + hex.Substr((c % 16) as int32, 1); }
+        i += 1;
+    }
+    return result;
+}
+fn JsonObject(data: bytes, limit: int32) -> bool {
+    if (data.Len() == 0 || data.Len() > limit) { return false; }
+    var i: int32 = 0;
+    while (i < data.Len() && (data[i] == 32 || data[i] == 9 || data[i] == 10 || data[i] == 13)) { i += 1; }
+    if (i == data.Len() || data[i] != 123) { return false; }
+    return jsonwire.scan_window(data, 0, data.Len(), limit, 64, 1000000).ok;
+}
+fn InvalidRequest() -> Request { return new Request { Ok: false, Wire: "" }; }
+fn Build(client: Client, method: string, path: string, body: string) -> Request {
+    if (!Valid(client)) { return InvalidRequest(); }
+    var raw = body.AsBytes();
+    if (method != "GET" && !JsonObject(raw, client.Limit)) { return InvalidRequest(); }
+    var wire = method + " " + path + " HTTP/1.1\r\nHost: " + client.Host + ":" + ToString(client.Port) + "\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\n";
+    if (method != "GET") {
+        wire = wire + "Content-Type: application/json\r\nContent-Length: " + ToString(raw.Len()) + "\r\n";
+    }
+    return new Request { Ok: true, Wire: wire + "\r\n" + body };
+}
+pub fn BuildGet(client: Client, index: string, id: string) -> Request {
+    var escaped = EscapeId(id);
+    if (!ValidIndex(index) || escaped == "") { return InvalidRequest(); }
+    return Build(client, "GET", "/" + index + "/_doc/" + escaped, "");
+}
+pub fn BuildIndex(client: Client, index: string, id: string, document: string) -> Request {
+    var escaped = EscapeId(id);
+    if (!ValidIndex(index) || escaped == "") { return InvalidRequest(); }
+    return Build(client, "PUT", "/" + index + "/_doc/" + escaped, document);
+}
+pub fn BuildSearch(client: Client, index: string, query: string) -> Request {
+    if (!ValidIndex(index)) { return InvalidRequest(); }
+    return Build(client, "POST", "/" + index + "/_search", query);
+}
+
+fn ReadExact(socket: int64, data: bytes, offset: int32, length: int32) -> bool {
+    var pos = offset;
+    while (pos < offset + length) {
+        var got = Net.TcpRecvInto(socket, data, pos, offset+length-pos);
+        if (got <= 0) { return false; }
+        pos += got as int32;
+    }
+    return true;
+}
+fn SendExact(socket: int64, data: bytes) -> bool {
+    var pos: int32 = 0;
+    while (pos < data.Len()) {
+        var sent = Net.TcpSendBytes(socket, data.View().Sub(pos, data.Len()));
+        if (sent <= 0) { return false; }
+        pos += sent as int32;
+    }
+    return true;
+}
+pub class Line {
+    Ok: bool;
+    Text: string;
+}
+fn ReadLine(socket: int64, cap: int32) -> Line {
+    var data = Bytes.New(cap);
+    var one = Bytes.New(1);
+    var pos: int32 = 0;
+    while (pos < cap) {
+        if (!ReadExact(socket, one, 0, 1)) { break; }
+        if (one[0] == 13) {
+            if (!ReadExact(socket, one, 0, 1) || one[0] != 10) { break; }
+            return new Line { Ok: true, Text: data.Slice(0, pos).AsString() };
+        }
+        if ((one[0] < 32 && one[0] != 9) || one[0] > 126) { break; }
+        data[pos] = one[0]; pos += 1;
+    }
+    return new Line { Ok: false, Text: "" };
+}
+fn ParseSize(value: string, base: int32, max: int32) -> int32 {
+    var data = value.AsBytes();
+    if (data.Len() == 0 || data.Len() > 10) { return -1; }
+    var n: int64 = 0;
+    var i: int32 = 0;
+    while (i < data.Len()) {
+        var c = data[i];
+        var digit: int64 = -1;
+        if (c >= 48 && c <= 57) { digit = c - 48; }
+        else if (c >= 65 && c <= 70) { digit = c - 55; }
+        else if (c >= 97 && c <= 102) { digit = c - 87; }
+        if (digit < 0 || digit >= base) { return -1; }
+        n = n * base + digit;
+        if (n > max) { return -1; }
+        i += 1;
+    }
+    return n as int32;
+}
+fn ReadBody(socket: int64, status: int32, data: bytes) -> Response {
+    if (!JsonObject(data, data.Len())) { return Failure(status, "InvalidJsonResponse"); }
+    return new Response { Ok: status >= 200 && status < 300, Status: status, Code: "HttpStatus", Body: data.AsString() };
+}
+fn ReadChunked(socket: int64, status: int32, limit: int32) -> Response {
+    var data = Bytes.New(limit);
+    var offset: int32 = 0; var count: int32 = 0;
+    var crlf = Bytes.New(2);
+    while (count < 4096) {
+        var line = ReadLine(socket, 128);
+        if (!line.Ok) { return Failure(status, "InvalidChunkHeader"); }
+        // Chunk extensions are not interpreted in this subset.
+        var size = ParseSize(line.Text, 16, limit-offset);
+        if (size < 0) { return Failure(status, "InvalidChunkSizeOrLimit"); }
+        if (size == 0) {
+            var trailer = ReadLine(socket, 8192);
+            if (!trailer.Ok || trailer.Text != "") { return Failure(status, "UnsupportedTrailers"); }
+            return ReadBody(socket, status, data.Slice(0, offset));
+        }
+        if (!ReadExact(socket, data, offset, size) || !ReadExact(socket, crlf, 0, 2) || crlf[0] != 13 || crlf[1] != 10) { return Failure(status, "TruncatedChunk"); }
+        offset += size; count += 1;
+    }
+    return Failure(status, "ChunkCountLimit");
+}
+fn ReadResponse(socket: int64, limit: int32) -> Response {
+    var line = ReadLine(socket, 8192);
+    if (!line.Ok || !line.Text.StartsWith("HTTP/1.1 ")) { return Failure(0, "InvalidStatus"); }
+    var parts: [string] = line.Text.Split(" ");
+    if (parts.Len() < 2 || parts[1].Len() != 3) { return Failure(0, "InvalidStatus"); }
+    var status = ParseSize(parts[1], 10, 599);
+    if (status < 200) { return Failure(status, "UnsupportedStatus"); }
+    var length: int32 = -1;
+    var chunked: bool = false;
+    var headers: int32 = 0;
+    var total: int32 = 0;
+    while (headers < 64) {
+        var header = ReadLine(socket, 8192);
+        if (!header.Ok) { return Failure(status, "InvalidHeaders"); }
+        total += header.Text.Len() + 2;
+        if (total > 32768) { return Failure(status, "HeaderLimit"); }
+        if (header.Text == "") {
+            if (chunked && length >= 0) { return Failure(status, "ConflictingFraming"); }
+            if (chunked) { return ReadChunked(socket, status, limit); }
+            if (length < 0) { return Failure(status, "MissingLength"); }
+            var data = Bytes.New(length);
+            if (!ReadExact(socket, data, 0, length)) { return Failure(status, "TruncatedBody"); }
+            return ReadBody(socket, status, data);
+        }
+        var colon = header.Text.IndexOf(":");
+        if (colon <= 0) { return Failure(status, "InvalidHeader"); }
+        var name = header.Text.Substr(0, colon).ToLower();
+        var value = header.Text.Substr(colon+1, header.Text.Len()-colon-1).Trim();
+        if (name == "content-length") {
+            if (length >= 0) { return Failure(status, "DuplicateLength"); }
+            length = ParseSize(value, 10, limit);
+            if (length < 0) { return Failure(status, "InvalidLengthOrLimit"); }
+        }
+        if (name == "transfer-encoding") {
+            if (value.ToLower() != "chunked" || chunked) { return Failure(status, "UnsupportedTransferEncoding"); }
+            chunked = true;
+        }
+        if (name == "content-encoding" && value.ToLower() != "identity") { return Failure(status, "UnsupportedContentEncoding"); }
+        headers += 1;
+    }
+    return Failure(status, "HeaderCountLimit");
+}
+// Called only with validated typed requests. A socket is owned for one request.
+fn Exchange(socket: int64, client: Client, request: Request) -> Response {
+    if (!request.Ok) { Net.Close(socket); return Failure(0, "InvalidRequest"); }
+    Net.SetTimeout(socket, client.TimeoutMs);
+    if (!SendExact(socket, request.Wire.AsBytes())) { Net.Close(socket); return Failure(0, "SendFailed"); }
+    var response = ReadResponse(socket, client.Limit);
+    Net.Close(socket);
+    return response;
+}
+fn Execute(client: Client, request: Request) -> Response {
+    if (!request.Ok) { return Failure(0, "InvalidRequest"); }
+    return Exchange(Net.TcpConnect(client.Host + ":" + ToString(client.Port)), client, request);
+}
+pub fn Search(client: Client, index: string, query: string) -> Response {
+    return Execute(client, BuildSearch(client, index, query));
+}
+pub fn Get(client: Client, index: string, id: string) -> Response {
+    return Execute(client, BuildGet(client, index, id));
+}
+pub fn Index(client: Client, index: string, id: string, document: string) -> Response {
+    return Execute(client, BuildIndex(client, index, id, document));
+}
+// Testable injected TCP transport; caller transfers socket ownership.
+pub fn GetOnSocket(socket: int64, client: Client, index: string, id: string) -> Response {
+    return Exchange(socket, client, BuildGet(client, index, id));
+}

@@ -1,0 +1,6 @@
+[package]
+name = "wang-elasticsearch"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Bounded synchronous Elasticsearch HTTP JSON client"
+[dependencies]

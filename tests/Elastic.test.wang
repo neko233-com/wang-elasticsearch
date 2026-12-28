@@ -1,0 +1,78 @@
+import "../src/Lib.wang" as es;
+
+@Test
+fn RequestPaths() {
+    var config = es.NewClient("localhost", 9200, 4096, 1000);
+    Assert(config.Ok);
+    var get = es.BuildGet(config, "games", "a/b?x%中");
+    Assert(get.Ok);
+    Assert(get.Wire.StartsWith("GET /games/_doc/a%2Fb%3Fx%25%E4%B8%AD HTTP/1.1\r\n"));
+    Assert(!es.BuildGet(config, "a/b", "123").Ok);
+    Assert(!es.BuildGet(config, "Games", "123").Ok);
+    Assert(!es.BuildGet(config, "games", "..").Ok);
+    Assert(!es.NewClient("localhost\r\nX-Hack: yes", 9200, 4096, 1000).Ok);
+}
+@Test
+fn JsonRequests() {
+    var config = es.NewClient("127.0.0.1", 9200, 4096, 1000);
+    var search = es.BuildSearch(config, "games", r#"{"query":{"match_all":{}}}"#);
+    Assert(search.Ok); Assert(search.Wire.StartsWith("POST /games/_search HTTP/1.1"));
+    Assert(search.Wire.Contains("Content-Type: application/json\r\n"));
+    Assert(search.Wire.Contains("Content-Length: 26\r\n"));
+    Assert(!es.BuildSearch(config, "games", "bad").Ok);
+    Assert(!es.BuildSearch(config, "games", "[]").Ok);
+    var doc = es.BuildIndex(config, "games", "id", r#"{"name":"中"}"#);
+    Assert(doc.Ok); Assert(doc.Wire.StartsWith("PUT /games/_doc/id HTTP/1.1"));
+    Assert(doc.Wire.Contains("Content-Length: 14\r\n"));
+}
+
+// Local fixture writes a response on a live TCP stream before handing the client socket
+// off for the request. No external cluster is used.
+fn RoundTrip(response: string, limit: int32) -> es.Response {
+    var listener = Net.TcpListen("127.0.0.1:0");
+    var client = Net.TcpConnect(Net.LocalAddr(listener));
+    var peer = Net.TcpAccept(listener);
+    Net.SetTimeout(peer, 1500);
+    Net.TcpSend(peer, response);
+    var config = es.NewClient("127.0.0.1", 9200, limit, 1500);
+    var result = es.GetOnSocket(client, config, "games", "a/b");
+    var request = "";
+    while (!request.Contains("\r\n\r\n")) {
+        var chunk = Net.TcpRecv(peer, 1024);
+        Assert(chunk != "");
+        request = request + chunk;
+    }
+    Assert(request.StartsWith("GET /games/_doc/a%2Fb HTTP/1.1\r\n"));
+    Assert(request.Contains("Connection: close\r\n"));
+    Net.Close(peer); Net.Close(listener);
+    return result;
+}
+
+@Test
+fn HttpSuccessAndError() {
+    var ok = RoundTrip("HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n" + r#"{"name":"中"}"#, 4096);
+    Assert(ok.Ok); AssertEq(ok.Status, 200); AssertEq(ok.Body, r#"{"name":"中"}"#);
+    var absent = RoundTrip("HTTP/1.1 404 Not Found\r\nContent-Length: 15\r\n\r\n" + r#"{"found":false}"#, 4096);
+    Assert(!absent.Ok); AssertEq(absent.Status, 404); AssertEq(absent.Code, "HttpStatus"); AssertEq(absent.Body, r#"{"found":false}"#);
+}
+@Test
+fn ChunkedResponse() {
+    var response = RoundTrip("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n" + r#"{"ok""# + "\r\n6\r\n:true}\r\n0\r\n\r\n", 4096);
+    Assert(response.Ok); AssertEq(response.Body, r#"{"ok":true}"#);
+}
+@Test
+fn InvalidFraming() {
+    var tooLarge = RoundTrip("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n", 4096);
+    Assert(!tooLarge.Ok); AssertEq(tooLarge.Code, "InvalidLengthOrLimit");
+    var ambiguous = RoundTrip("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n", 4096);
+    Assert(!ambiguous.Ok); AssertEq(ambiguous.Code, "ConflictingFraming");
+    var duplicate = RoundTrip("HTTP/1.1 200 OK\r\nContent-Length: 2\r\ncontent-length: 2\r\n\r\n", 4096);
+    Assert(!duplicate.Ok); AssertEq(duplicate.Code, "DuplicateLength");
+}
+@Test
+fn InvalidJsonAndCompression() {
+    var invalid = RoundTrip("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nBAD", 4096);
+    Assert(!invalid.Ok); AssertEq(invalid.Code, "InvalidJsonResponse");
+    var compressed = RoundTrip("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 3\r\n\r\nBAD", 4096);
+    Assert(!compressed.Ok); AssertEq(compressed.Code, "UnsupportedContentEncoding");
+}

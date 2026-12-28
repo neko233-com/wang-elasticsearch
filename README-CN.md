@@ -1,0 +1,12 @@
+# wang-elasticsearch
+
+纯 Wang 实现的同步 Elasticsearch HTTP/JSON 客户端初版，
+支持按类型构造 Get、Index（PUT）、Search（POST）请求。
+路径安全转义，拒绝非法索引名及原始 URL 注入，限制响应大小；
+支持 Content-Length 与基本 chunked 响应、保留 HTTP 状态及 JSON 错误体。
+
+本轮使用 Apple Silicon 上的 Wang 1.0.9 release 编译器，
+VM 与 native 定向测试均 6/6 通过。使用真实 localhost TCP
+模拟服务端验证请求与响应，不等于真实 Elasticsearch 集群互操作。
+只支持可信开发集群的明文 HTTP，尚不支持 HTTPS、认证、重定向、
+连接池、Bulk、跨平台与 WBC 正式验收。详细边界见英文 README。
