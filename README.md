@@ -61,3 +61,14 @@ only var declarations, compatible with the upcoming const/var migration.
 Reference: [Elasticsearch API](https://www.elastic.co/docs/api/elasticsearch/).
 
 MIT license.
+
+### Shared operation planning
+
+`PlanGet(index,id,limit)`, `PlanIndex(index,id,document,limit)` and
+`PlanSearch(index,query,limit)` are pure typed method/path/body descriptors
+using the same validation as the original plaintext request builders. No
+caller plan is accepted as transport authority. `CheckedJsonObject` validates
+bounded whole UTF-8 object grammar and unique decoded keys, depth64,
+262144 tokens and 4096 keys per object without a numeric DOM coercion.
+The legacy plaintext helpers retain their original behavior. Targeted
+strict ownership and stock0 VM/native plan1/1 and existing6/6 each passed.

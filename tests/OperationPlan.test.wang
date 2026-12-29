@@ -1,0 +1,10 @@
+import "../src/Lib.wang" as es;
+
+@Test
+fn ExactSharedTypedPlans(){
+    const get=es.PlanGet("games","a/b?x%中",4096); Assert(get.Ok); AssertEq(get.Method,"GET"); AssertEq(get.Path,"/games/_doc/a%2Fb%3Fx%25%E4%B8%AD"); AssertEq(get.Body,"");
+    const put=es.PlanIndex("games","id",r#"{"n":9223372036854775807,"s":"中"}"#,4096); Assert(put.Ok); AssertEq(put.Method,"PUT"); AssertEq(put.Path,"/games/_doc/id"); Assert(es.CheckedJsonObject(put.Body.AsBytes(),4096));
+    const search=es.PlanSearch("games",r#"{"query":{"match_all":{}}}"#,4096);Assert(search.Ok); AssertEq(search.Method,"POST"); AssertEq(search.Path,"/games/_search");
+    Assert(!es.PlanGet("_all","x",4096).Ok); Assert(!es.PlanGet("games","..",4096).Ok); Assert(!es.PlanIndex("games","id","[]",4096).Ok); Assert(!es.PlanSearch("games",r#"{"x":1}"#,3).Ok);
+    Assert(!es.CheckedJsonObject(r#"{"a":1,"\u0061":2}"#.AsBytes(),4096)); Assert(!es.CheckedJsonObject("[]".AsBytes(),4096)); Assert(!es.CheckedJsonObject(r#"{"x":1}"#.AsBytes(),3)); Assert(!es.CheckedJsonObject(Crypto.HexDecodeBytes("7b2278223a22ff227d"),4096));
+}

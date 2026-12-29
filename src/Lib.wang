@@ -72,31 +72,57 @@ fn JsonObject(data: bytes, limit: int32) -> bool {
     if (i == data.Len() || data[i] != 123) { return false; }
     return jsonwire.scan_window(data, 0, data.Len(), limit, 64, 1000000).ok;
 }
+// Typed pure operations share the exact same path/body validation between
+// plaintext compatibility and the optional verified HTTPS adapter. Plans are
+// data; network adapters must reconstruct a plan from the typed operation inputs.
+pub class OperationPlan {
+    Ok:bool;
+    Method:string;
+    Path:string;
+    Body:string;
+}
+fn InvalidPlan()->OperationPlan{return new OperationPlan { Ok:false, Method:"", Path:"", Body:"" };}
+fn ValidOperationLimit(limit:int32)->bool{return limit>=1 && limit<=16777216;}
+fn Plan(method:string,path:string,body:string,limit:int32)->OperationPlan {
+    if(!ValidOperationLimit(limit) || (method!="GET" && !JsonObject(body.AsBytes(),limit))){return InvalidPlan();}
+    return new OperationPlan { Ok:true, Method:method, Path:path, Body:body };
+}
+pub fn PlanGet(index:string,id:string,limit:int32)->OperationPlan {
+    const escaped=EscapeId(id);
+    if(!ValidIndex(index)||escaped==""){return InvalidPlan();}
+    return Plan("GET","/"+index+"/_doc/"+escaped,"",limit);
+}
+pub fn PlanIndex(index:string,id:string,document:string,limit:int32)->OperationPlan {
+    const escaped=EscapeId(id);
+    if(!ValidIndex(index)||escaped==""){return InvalidPlan();}
+    return Plan("PUT","/"+index+"/_doc/"+escaped,document,limit);
+}
+pub fn PlanSearch(index:string,query:string,limit:int32)->OperationPlan {
+    if(!ValidIndex(index)){return InvalidPlan();}
+    return Plan("POST","/"+index+"/_search",query,limit);
+}
+// Strict JSON objects for the secure adapter: UTF-8, full grammar, decoded
+// unique keys, explicit token/depth/key limits. No DOM numeric coercion.
+pub fn CheckedJsonObject(data:bytes,limit:int32)->bool {
+    if(!ValidOperationLimit(limit)||data.Len()==0||data.Len()>limit){return false;}
+    var pos:int32=0;
+    while(pos<data.Len()&&(data[pos]==32||data[pos]==9||data[pos]==10||data[pos]==13)){pos+=1;}
+    if(pos>=data.Len()||data[pos]!=123){return false;}
+    return jsonwire.scan_unique_keys_window(data,0,data.Len(),limit,64,262144,4096).ok;
+}
 fn InvalidRequest() -> Request { return new Request { Ok: false, Wire: "" }; }
-fn Build(client: Client, method: string, path: string, body: string) -> Request {
-    if (!Valid(client)) { return InvalidRequest(); }
-    var raw = body.AsBytes();
-    if (method != "GET" && !JsonObject(raw, client.Limit)) { return InvalidRequest(); }
-    var wire = method + " " + path + " HTTP/1.1\r\nHost: " + client.Host + ":" + ToString(client.Port) + "\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\n";
-    if (method != "GET") {
-        wire = wire + "Content-Type: application/json\r\nContent-Length: " + ToString(raw.Len()) + "\r\n";
+fn Build(client:Client,plan:OperationPlan)->Request {
+    if(!Valid(client)||!plan.Ok){return InvalidRequest();}
+    const raw=plan.Body.AsBytes();
+    var wire=plan.Method+" "+plan.Path+" HTTP/1.1\r\nHost: "+client.Host+":"+ToString(client.Port)+"\r\nAccept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\n";
+    if(plan.Method!="GET"){
+        wire=wire+"Content-Type: application/json\r\nContent-Length: "+ToString(raw.Len())+"\r\n";
     }
-    return new Request { Ok: true, Wire: wire + "\r\n" + body };
+    return new Request { Ok:true, Wire:wire+"\r\n"+plan.Body };
 }
-pub fn BuildGet(client: Client, index: string, id: string) -> Request {
-    var escaped = EscapeId(id);
-    if (!ValidIndex(index) || escaped == "") { return InvalidRequest(); }
-    return Build(client, "GET", "/" + index + "/_doc/" + escaped, "");
-}
-pub fn BuildIndex(client: Client, index: string, id: string, document: string) -> Request {
-    var escaped = EscapeId(id);
-    if (!ValidIndex(index) || escaped == "") { return InvalidRequest(); }
-    return Build(client, "PUT", "/" + index + "/_doc/" + escaped, document);
-}
-pub fn BuildSearch(client: Client, index: string, query: string) -> Request {
-    if (!ValidIndex(index)) { return InvalidRequest(); }
-    return Build(client, "POST", "/" + index + "/_search", query);
-}
+pub fn BuildGet(client:Client,index:string,id:string)->Request{return Build(client,PlanGet(index,id,client.Limit));}
+pub fn BuildIndex(client:Client,index:string,id:string,document:string)->Request{return Build(client,PlanIndex(index,id,document,client.Limit));}
+pub fn BuildSearch(client:Client,index:string,query:string)->Request{return Build(client,PlanSearch(index,query,client.Limit));}
 
 fn ReadExact(socket: int64, data: bytes, offset: int32, length: int32) -> bool {
     var pos = offset;
