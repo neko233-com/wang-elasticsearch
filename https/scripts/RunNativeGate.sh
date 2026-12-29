@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Exact public same-snapshot graph, compiler-owned stock provider by default; no build
+# of framework or TLS archive. Disposable credentials and local-only peer.
+set -euo pipefail
+umask 077
+script_root="$(cd "$(dirname "$0")/.." && pwd)"
+pin="${1:-}"
+http_pin=94b242b6d8e571b53cdffc1791e47a37dfd76d4a
+[[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: $0 <reviewed Elasticsearch full commit>"; exit 2; }
+: "${WANG_GATE_COMPILER:?set reviewed compiler absolute path}"
+[[ "$WANG_GATE_COMPILER" == /* && -x "$WANG_GATE_COMPILER" ]] || { echo "need absolute executable reviewed compiler" >&2; exit 2; }
+mode="${CWANG-0}"
+[[ "$mode" == 0 ]] || { echo "official gate requires CWANG=0" >&2; exit 2; }
+[[ -z "${WANG_TLS_STATIC_ARCHIVE+x}" && -z "${WANG_TLS_UNWIND_ARCHIVE+x}" ]] || { echo "stock0 rejects external TLS archives" >&2; exit 2; }
+# Optional independent peer preparation is explicit, never a fallback.
+prepare_peer="${WANG_GATE_PREPARE_PEER-0}"
+case "$prepare_peer" in
+ 0) : "${WANG_GATE_PEER:?optional independent gate needs exact prebuilt Linux amd64 peer; maintainer may explicitly select WANG_GATE_PREPARE_PEER=1}"
+    : "${WANG_GATE_PEER_SHA256:?set exact reviewed prebuilt peer SHA256}"
+    [[ "$WANG_GATE_PEER" == /* && -f "$WANG_GATE_PEER" && -x "$WANG_GATE_PEER" && "$WANG_GATE_PEER_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 2
+    [[ "$(shasum -a256 "$WANG_GATE_PEER" | cut -d' ' -f1)" == "$WANG_GATE_PEER_SHA256" ]] || { echo "independent peer hash mismatch" >&2; exit 2; };;
+ 1) [[ -z "${WANG_GATE_PEER+x}" && -z "${WANG_GATE_PEER_SHA256+x}" ]] || exit 2;;
+ *) echo "invalid independent peer preparation mode" >&2; exit 2;;
+esac
+export CWANG=0 # Pure source acquisition/check never uses a hosted native compiler.
+compiler_hash="$(shasum -a256 "$WANG_GATE_COMPILER")"
+scratch=$(mktemp -d /tmp/wang-elasticsearch-https-gate.XXXXXX)
+trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
+mkdir "$scratch/app" "$scratch/run" "$scratch/home" "$scratch/git-only"
+# User permits external Git solely for exact package custody; no C toolchain in compiler PATH.
+git_path="${WANG_GATE_GIT:-$(command -v git)}"
+[[ "$git_path" == /* && -x "$git_path" ]] || { echo "configured Git unavailable" >&2; exit 2; }
+ln -s "$git_path" "$scratch/git-only/git"
+env -i PATH="$scratch/git-only" HOME="$scratch/home" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 git --version
+shasum -a256 "$git_path"
+export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
+cp "$script_root/tests/NativeGate.wang" "$scratch/app/Main.wang"
+cat > "$scratch/app/wang.toml" <<'MANIFEST'
+[package]
+name = "wang-elasticsearch-https-gate"
+version = "0.1.0"
+entry = "Main.wang"
+[dependencies]
+elasticsearch = { git = "https://github.com/neko233-com/wang-elasticsearch", branch = "main" }
+adapter = { git_package = { origin = "https://github.com/neko233-com/wang-elasticsearch", branch = "main", subdir = "https" } }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+MANIFEST
+env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE python3 -B - "$WANG_GATE_COMPILER" "$scratch/app" "$pin" "$http_pin" <<'PY'
+import os,signal,subprocess,sys,tomllib
+compiler,app,pin,http_pin=sys.argv[1:]
+p=subprocess.Popen([compiler,"get",app,"--install","adapter","--commit",pin,"--install","https","--commit",http_pin,"--reachable"],start_new_session=True)
+try: code=p.wait(timeout=60)
+except subprocess.TimeoutExpired:
+ os.killpg(p.pid,signal.SIGKILL);p.wait();raise SystemExit(124)
+if code:raise SystemExit(code)
+with open(app+"/wang.lock","rb") as f: lock=tomllib.load(f)
+rows={r["name"]:r for r in lock["packages"]}
+assert lock["version"]==3 and set(rows)=={"elasticsearch","adapter","http","https"}
+assert all(rows[k]["commit"]==pin for k in ("elasticsearch","adapter"))
+assert all(rows[k]["commit"]==http_pin for k in ("http","https"))
+assert rows["adapter"]["subdir"]=="https" and rows["https"]["subdir"]=="https"
+assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-elasticsearch" for k in ("elasticsearch","adapter"))
+assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-http" for k in ("http","https"))
+PY
+lock_hash="$(shasum -a256 "$scratch/app/wang.lock")"
+printf "exact v3 lock %s\n" "$lock_hash"
+# Only approved Git is on compiler PATH; after exact acquisition no Git network.
+env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=none "$WANG_GATE_COMPILER" check "$scratch/app" --ownership
+env -i CWANG=0 PATH="$scratch/git-only" HOME="$scratch/home" WANG_HOME="$scratch/cache" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=none "$WANG_GATE_COMPILER" build-bin "$scratch/app" --backend native --no-plugins --target x86_64-unknown-linux-musl -o "$scratch/run/client"
+[[ "$(shasum -a256 "$scratch/app/wang.lock")" == "$lock_hash" ]] || { echo "source lock changed during gate" >&2; exit 2; }
+[[ "$(shasum -a256 "$WANG_GATE_COMPILER")" == "$compiler_hash" ]] || { echo "compiler changed during gate" >&2; exit 2; }
+file "$scratch/run/client/wang-elasticsearch-https-gate"
+shasum -a256 "$WANG_GATE_COMPILER" "$scratch/run/client/wang-elasticsearch-https-gate"
+if [[ "$prepare_peer" == 1 ]]; then
+ echo "MAINTAINER ONLY: preparing independent synthetic Go peer (no dependency downloads)" >&2
+ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -o "$scratch/run/peer" "$script_root/tests/NativeGate.go"
+else
+ cp "$WANG_GATE_PEER" "$scratch/run/peer"
+ [[ "$(shasum -a256 "$scratch/run/peer" | cut -d' ' -f1)" == "$WANG_GATE_PEER_SHA256" ]] || exit 2
+fi
+shasum -a256 "$scratch/run/peer"
+cd "$scratch/run"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -sha256 -subj '/CN=Ephemeral Elasticsearch Gate CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout ca.key -out ca.pem >/dev/null 2>&1
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj '/CN=localhost' -keyout server.key -out server.csr >/dev/null 2>&1
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n' > server.ext
+openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -set_serial 1 -days 1 -sha256 -extfile server.ext -out server.pem >/dev/null 2>&1
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -sha256 -subj '/CN=Ephemeral Wrong CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout wrong.key -out wrong.pem >/dev/null 2>&1
+openssl x509 -in ca.pem -outform DER -out ca.der
+openssl x509 -in wrong.pem -outform DER -out wrong.der
+rm ca.key ca.pem wrong.key wrong.pem server.csr server.ext
+[[ -z "$(docker --context kiri ps -q)" ]];sleep 2;[[ -z "$(docker --context kiri ps -q)" ]]
+docker --context kiri run --rm -e CWANG="$mode" --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-elasticsearch-https-gate

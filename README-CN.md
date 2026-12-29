@@ -12,3 +12,5 @@ VM 与 native 定向测试均 6/6 通过。使用真实 localhost TCP
 连接池、Bulk、跨平台与 WBC 正式验收。详细边界见英文 README。
 
 新增纯 `PlanGet`、`PlanIndex`、`PlanSearch` 方法/路径/正文描述，与既有明文请求构建共用校验，不接受可编辑描述作为网络授权。`CheckedJsonObject` 验证完整有界 UTF-8 对象、解码后唯一键、深度64/262144 token/每对象4096键，不转成浮点 DOM。原明文兼容行为保留。严格 ownership 及 stock0 VM/native 定向1/1、既有6/6各通过。
+
+可选 [HTTPS 子包](https/README.md) 独立可信主机名/数字连接端点/DER CA，固定单索引 Get/Index/Search，显式 ApiKey/Bearer 仅在 TLS 信任之后发送，无自动重试、重定向或明文降级。根保留明确选择的本地明文兼容；原生实际冷安装验收待完成。

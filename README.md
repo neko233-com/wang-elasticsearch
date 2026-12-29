@@ -72,3 +72,8 @@ bounded whole UTF-8 object grammar and unique decoded keys, depth64,
 262144 tokens and 4096 keys per object without a numeric DOM coercion.
 The legacy plaintext helpers retain their original behavior. Targeted
 strict ownership and stock0 VM/native plan1/1 and existing6/6 each passed.
+
+Optional [verified HTTPS child](https/README.md) provides fixed-index Get/Index/Search
+with explicitly trusted name, numeric dial endpoint and DER CA, caller-issued
+ApiKey/Bearer after verified TLS, no redirect/retry/downgrade; root remains local
+plaintext compatibility. Native actual exact cold proof pending.

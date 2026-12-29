@@ -1,0 +1,16 @@
+version = 3
+
+[[packages]]
+name = "https"
+git = "https://github.com/neko233-com/wang-http"
+selector = "branch"
+tag = "main"
+subdir = "https"
+commit = "94b242b6d8e571b53cdffc1791e47a37dfd76d4a"
+
+[[packages]]
+name = "http"
+git = "https://github.com/neko233-com/wang-http"
+selector = "branch"
+tag = "main"
+commit = "94b242b6d8e571b53cdffc1791e47a37dfd76d4a"

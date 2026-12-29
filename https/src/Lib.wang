@@ -1,0 +1,101 @@
+// Optional verified native HTTPS adapter. No credential or TLS in the root.
+import elasticsearch;
+import http;
+import https;
+
+pub class Endpoint {
+    private readonly valid:bool;
+    private readonly origin:string;
+    private readonly dial:string;
+    private readonly name:string;
+    private readonly index:string;
+    private readonly cert:bytes;
+    private readonly timeout:int32;
+    private readonly responseLimit:int32;
+    pub fn Valid()->bool{return self.valid;}
+}
+pub class Response {
+    Ok:bool;
+    TransportOk:bool;
+    UnknownOutcome:bool;
+    Status:int64;
+    Body:string;
+    Error:string;
+}
+fn Failure(code:string,transport:bool,unknown:bool,status:int64)->Response{
+    return new Response { Ok:false,TransportOk:transport,UnknownOutcome:unknown,Status:status,Body:"",Error:code };
+}
+fn ValidName(name:string)->bool{
+    const b=name.AsBytes();
+    if(b.Len()<1||b.Len()>253){return false;}
+    var label:int32=0;
+    for i in 0..b.Len(){
+        const c=b[i];
+        if(c==46){if(label==0||b[i-1]==45){return false;}label=0;continue;}
+        if(!((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==45)){return false;}
+        if(label==0&&c==45){return false;}
+        label+=1;if(label>63){return false;}
+    }
+    return label>0&&b[b.Len()-1]!=45;
+}
+// Fixed index is part of trusted deployment configuration. Dial IP:port/name
+// and explicit copied DER CA are independent, never derived from request data.
+pub fn NewEndpoint(trustedName:string,dialEndpoint:string,index:string,caDer:bytes,timeoutMs:int32,maxResponseBytes:int32)->Endpoint{
+    var origin="";var valid=false;
+    const colon=dialEndpoint.IndexOf(":");
+    if(ValidName(trustedName)&&dialEndpoint.AsBytes().Len()<=32&&colon>0&&colon+1<dialEndpoint.Len()&&caDer.Len()>=1&&caDer.Len()<=16384&&timeoutMs>=1&&timeoutMs<=60000&&maxResponseBytes>=128&&maxResponseBytes<=4194304){
+        const plan=elasticsearch.PlanGet(index,"probe",1);
+        if(plan.Ok){
+            origin="https://"+trustedName+":"+dialEndpoint.Substr(colon+1,dialEndpoint.Len()-colon-1);
+            const admitted=http.PrepareHttpsBytesRequest("GET",origin+plan.Path,Map.New(),Bytes.New(0),dialEndpoint,trustedName);
+            valid=admitted.Ok;
+        }
+    }
+    var cert=Bytes.New(0);if(valid){cert=caDer.Slice(0,caDer.Len());}
+    return new Endpoint{valid:valid,origin:origin,dial:dialEndpoint,name:trustedName,index:index,cert:cert,timeout:timeoutMs,responseLimit:maxResponseBytes};
+}
+fn ValidCredential(scheme:string,token:string)->bool{
+    if(scheme!="ApiKey"&&scheme!="Bearer"){return false;}
+    const b=token.AsBytes();if(b.Len()<1||b.Len()>4096){return false;}
+    var pad:int32=0;var core:int32=0;
+    for i in 0..b.Len(){
+        const c=b[i];if(c==61){pad+=1;if(pad>2){return false;}continue;}
+        if(pad!=0){return false;}
+        const alpha=(c>=65&&c<=90)||(c>=97&&c<=122)||(c>=48&&c<=57)||c==43||c==47;
+        if(!alpha&&!(scheme=="Bearer"&&(c==45||c==46||c==95||c==126))){return false;}
+        core+=1;
+    }
+    if(core==0){return false;}
+    return scheme!="ApiKey"||b.Len()%4==0;
+}
+fn JsonMedia(value:string)->bool{
+    const media=value.Trim().ToLower();
+    return media=="application/json"||media=="application/json; charset=utf-8"||media=="application/json;charset=utf-8";
+}
+fn Send(endpoint:Endpoint,scheme:string,token:string,plan:elasticsearch.OperationPlan)->Response{
+    if(!endpoint.valid||!plan.Ok){return Failure("invalid endpoint or operation",false,false,0);}
+    if(!ValidCredential(scheme,token)){return Failure("invalid authorization",false,false,0);}
+    const body=plan.Body.AsBytes();
+    if(plan.Method!="GET"&&!elasticsearch.CheckedJsonObject(body,1048576)){return Failure("invalid request JSON",false,false,0);}
+    var headers:Map<string,string> =Map.New();
+    headers.Set("Accept","application/json");headers.Set("Accept-Encoding","identity");headers.Set("Authorization",scheme+" "+token);
+    if(plan.Method!="GET"){headers.Set("Content-Type","application/json");}
+    const result=https.FetchBytesBounded(plan.Method,endpoint.origin+plan.Path,headers,body,endpoint.dial,endpoint.name,endpoint.cert,endpoint.timeout,endpoint.responseLimit);
+    if(!result.TransportOk){return Failure("HTTPS transport failure",false,result.UnknownOutcome,result.Response.Status);}
+    const status=result.Response.Status;
+    const expected=status==200||(plan.Method=="PUT"&&status==201);
+    if(!result.Response.Ok||!expected){return Failure("unexpected HTTP status",true,plan.Method=="PUT",status);}
+    if(!result.Response.Headers.Has("content-type")||!JsonMedia(result.Response.Headers.Get("content-type"))){return Failure("unexpected response media",true,true,status);}
+    if(result.Response.Headers.Has("content-encoding")&&result.Response.Headers.Get("content-encoding").Trim().ToLower()!="identity"){return Failure("unsupported response coding",true,true,status);}
+    if(!elasticsearch.CheckedJsonObject(result.Response.Body,endpoint.responseLimit)){return Failure("invalid JSON response",true,true,status);}
+    return new Response{Ok:true,TransportOk:true,UnknownOutcome:false,Status:status,Body:result.Response.Body.AsString(),Error:""};
+}
+pub fn GetVerified(endpoint:Endpoint,scheme:string,token:string,id:string)->Response{
+    return Send(endpoint,scheme,token,elasticsearch.PlanGet(endpoint.index,id,1048576));
+}
+pub fn IndexVerified(endpoint:Endpoint,scheme:string,token:string,id:string,document:string)->Response{
+    return Send(endpoint,scheme,token,elasticsearch.PlanIndex(endpoint.index,id,document,1048576));
+}
+pub fn SearchVerified(endpoint:Endpoint,scheme:string,token:string,query:string)->Response{
+    return Send(endpoint,scheme,token,elasticsearch.PlanSearch(endpoint.index,query,1048576));
+}
