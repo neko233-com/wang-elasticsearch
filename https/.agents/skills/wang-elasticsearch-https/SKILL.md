@@ -8,7 +8,7 @@ description: Fixed-index Elasticsearch Get/Index/Search using explicit verified 
 - Prepare `NewEndpoint` with independent trusted DNS name, numeric IPv4:port, fixed concrete index, copied DER trust, bounded deadline and wire response size; private fields, no raw socket.
 - `GetVerified`, `IndexVerified`, `SearchVerified`: fixed typed root plan, unique decoded JSON keys/UTF8, no arbitrary transport descriptor. Explicit caller ApiKey or Bearer only after verified TLS. Never log token or raw failure body.
 - Expected 200/Index201 and complete exact JSON only, not durable/semantic ES success. Unknown after attempted dispatch or ambiguous Index status; no auto replay/redirect/plaintext fallback. Reconcile explicitly.
-- `CWANG=0` current-only official fixture with exact compiler, Git-only PATH for custody, no external archives/toolchain. Preflight strict/crosslink/private guard passed; independent cold native receipt pending. No live service or real credentials.
+- `CWANG=0` current-only official fixture with exact compiler, Git-only PATH for custody, no external archives/toolchain. Preflight strict/crosslink/private guard passed. Actual exact installed stock0 Linux amd64 guest on AArch64 Kiri 22/22, source799a983/HTTP94b242b, four-row cold lock fea6d5cf unchanged, strict12/428/61, compiler f7ccb924, empty child PATH. See exact README hashes. No live service or real credentials.
 <!-- wang-cwang-policy:v2 -->
 ## Native dependency policy
 

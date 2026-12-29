@@ -44,10 +44,33 @@ See `scripts/RunNativeGate.sh` (reviewed absolute compiler, default stock0,
 independent prebuilt peer or explicit maintainer offline Go preparation,
 Git-only compiler PATH and offline Git after acquisition). Source preflight
 strict12/428/61 and stock Linux amd64 crosslink, private certificate external
-access rejects. Actual cold package/runtime receipt remains pending until
-independent gate; no fake production claim.
+access rejects. Actual exact cold package/runtime receipt below; no production claim.
 
 Official [authentication](https://www.elastic.co/docs/api/elasticsearch/authentication),
 [REST conventions](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/api-conventions),
 [Get](https://www.elastic.co/docs/api/elasticsearch/operation/operation-get),
 [Index](https://www.elastic.co/docs/api/elasticsearch/operation/operation-index).
+
+## Actual stock0 installed native receipt
+
+Root/HTTPS source `799a98346f2b7fa48d69bb1a8ea89dec65443db2` plus HTTP
+root/HTTPS `94b242b6d8e571b53cdffc1791e47a37dfd76d4a`, exact four-row v3
+cold lock SHA256 `fea6d5cfdab5a1a298e0337aa09e0ca75423638871a872d95b9141730c40742d`
+unchanged. Strict12/428/61; compiler Wang1.0.10 SHA256
+`f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6`,
+public core8b3b3140. Clean HOME/Git-only PATH, Git network disabled after
+acquisition, no external archive/compiler/SDK; actual child only CWANG0
+and empty PATH. Static ELF x64
+`d6c66a8840ca7a98cde545fca21288f298bdf6f6c7dccf736c545c65ed80a42d`,
+independent offline maintainer Go peer SHA256
+`c26069b86f21cf7ce6ee5c2a4a3016ecd8f8a03a9654770dd1ceb700cb75bc58`.
+
+Actual cached Ubuntu24.04 Linux amd64 target guest on physical AArch64
+Kiri, network-none/1CPU/256MiB, **22/22** synthetic modes: exact GET/index/search
+paths/body/ApiKey and Bearer, invalid scope/index/ID/auth/document before dial,
+wrong CA/name before application, status/redirect without replay, malformed
+and duplicate JSON, wrong/duplicate media/coding, representation trailer,
+oversize/stall/truncated. No external service, real credentials, cluster
+durability, other platforms, VM/WBC TLS, or physical x64 throughput claim.
+The historical HTTP root WBC E_VIRTUAL_SIGNATURE predispatch issue remains
+separate; no WBC acceptance claimed here. Owned scratch/container cleaned.

@@ -31,3 +31,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - If the checked compiler or dependency rejects older syntax, migrate intentionally with tests; never disable ownership to hide a diagnostic. Do not claim TLS, live service, platform or production acceptance beyond actual evidence.
 
 - Pure shared `PlanGet`, `PlanIndex`, `PlanSearch`, `CheckedJsonObject` reuse exact paths and bounded object validation. Strict VM/native targeted1/1 and prior6/6 each. Read optional HTTPS child skill for fixed index, independent trusted endpoint and no automatic replay.
+
+- Optional official stock0 HTTPS actual22/22 on exact cold four-row graph, fixed-index request/credential policy and unknown/no replay. Native Linux amd64 target guest on AArch64 Kiri, no real cluster or WBC TLS. See child immutable receipt.

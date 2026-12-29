@@ -76,4 +76,4 @@ strict ownership and stock0 VM/native plan1/1 and existing6/6 each passed.
 Optional [verified HTTPS child](https/README.md) provides fixed-index Get/Index/Search
 with explicitly trusted name, numeric dial endpoint and DER CA, caller-issued
 ApiKey/Bearer after verified TLS, no redirect/retry/downgrade; root remains local
-plaintext compatibility. Native actual exact cold proof pending.
+plaintext compatibility. Actual exact cold stock0 installed synthetic native22/22 (Linux amd64 target guest on physical AArch64 Kiri), four-row lock unchanged, no external archive/toolchain or real cluster; see child exact receipt.

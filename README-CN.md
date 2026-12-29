@@ -13,4 +13,4 @@ VM 与 native 定向测试均 6/6 通过。使用真实 localhost TCP
 
 新增纯 `PlanGet`、`PlanIndex`、`PlanSearch` 方法/路径/正文描述，与既有明文请求构建共用校验，不接受可编辑描述作为网络授权。`CheckedJsonObject` 验证完整有界 UTF-8 对象、解码后唯一键、深度64/262144 token/每对象4096键，不转成浮点 DOM。原明文兼容行为保留。严格 ownership 及 stock0 VM/native 定向1/1、既有6/6各通过。
 
-可选 [HTTPS 子包](https/README.md) 独立可信主机名/数字连接端点/DER CA，固定单索引 Get/Index/Search，显式 ApiKey/Bearer 仅在 TLS 信任之后发送，无自动重试、重定向或明文降级。根保留明确选择的本地明文兼容；原生实际冷安装验收待完成。
+可选 [HTTPS 子包](https/README.md) 独立可信主机名/数字连接端点/DER CA，固定单索引 Get/Index/Search，显式 ApiKey/Bearer 仅在 TLS 信任之后发送，无自动重试、重定向或明文降级。根保留明确选择的本地明文兼容；实际 stock0 精确 v3 四行冷安装原生22/22，锁不变，严格12/428/61；AArch64 Kiri 上 Linux amd64 guest，独立合成 TLS 验证真实路径/正文/鉴权、信任、媒体/编码/trailer/JSON 重复和超限/超时/截断、无重放；无用户外部 archive/工具链、无真实集群、无物理 x64 性能或 WBC TLS 验收。详情见子包英文精确收据。
