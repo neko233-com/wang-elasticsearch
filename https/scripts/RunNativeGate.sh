@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 script_root="$(cd "$(dirname "$0")/.." && pwd)"
 pin="${1:-}"
-http_pin=94b242b6d8e571b53cdffc1791e47a37dfd76d4a
+http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206
 [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: $0 <reviewed Elasticsearch full commit>"; exit 2; }
 : "${WANG_GATE_COMPILER:?set reviewed compiler absolute path}"
 [[ "$WANG_GATE_COMPILER" == /* && -x "$WANG_GATE_COMPILER" ]] || { echo "need absolute executable reviewed compiler" >&2; exit 2; }
@@ -41,27 +41,27 @@ name = "wang-elasticsearch-https-gate"
 version = "0.1.0"
 entry = "Main.wang"
 [dependencies]
-elasticsearch = { git = "https://github.com/neko233-com/wang-elasticsearch", branch = "main" }
-adapter = { git_package = { origin = "https://github.com/neko233-com/wang-elasticsearch", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+Elasticsearch = { git = "https://github.com/neko233-com/wang-elasticsearch", branch = "main" }
+ElasticsearchHttps = { git_package = { origin = "https://github.com/neko233-com/wang-elasticsearch", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 MANIFEST
 env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE python3 -B - "$WANG_GATE_COMPILER" "$scratch/app" "$pin" "$http_pin" <<'PY'
 import os,signal,subprocess,sys,tomllib
 compiler,app,pin,http_pin=sys.argv[1:]
-p=subprocess.Popen([compiler,"get",app,"--install","adapter","--commit",pin,"--install","https","--commit",http_pin,"--reachable"],start_new_session=True)
+p=subprocess.Popen([compiler,"get",app,"--install","ElasticsearchHttps","--commit",pin,"--install","WangHttps","--commit",http_pin,"--reachable"],start_new_session=True)
 try: code=p.wait(timeout=60)
 except subprocess.TimeoutExpired:
  os.killpg(p.pid,signal.SIGKILL);p.wait();raise SystemExit(124)
 if code:raise SystemExit(code)
 with open(app+"/wang.lock","rb") as f: lock=tomllib.load(f)
-rows={r["name"]:r for r in lock["packages"]}
-assert lock["version"]==3 and set(rows)=={"elasticsearch","adapter","http","https"}
-assert all(rows[k]["commit"]==pin for k in ("elasticsearch","adapter"))
-assert all(rows[k]["commit"]==http_pin for k in ("http","https"))
-assert rows["adapter"]["subdir"]=="https" and rows["https"]["subdir"]=="https"
-assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-elasticsearch" for k in ("elasticsearch","adapter"))
-assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-http" for k in ("http","https"))
+Rows={r["name"]:r for r in lock["packages"]}
+assert lock["version"]==3 and set(rows)=={"Elasticsearch","ElasticsearchHttps","WangHttp","WangHttps"}
+assert all(rows[k]["commit"]==pin for k in ("Elasticsearch","ElasticsearchHttps"))
+assert all(rows[k]["commit"]==http_pin for k in ("WangHttp","WangHttps"))
+assert rows["ElasticsearchHttps"]["subdir"]=="https" and rows["WangHttps"]["subdir"]=="https"
+assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-elasticsearch" for k in ("Elasticsearch","ElasticsearchHttps"))
+assert all(rows[k]["git"]=="https://github.com/neko233-com/wang-http" for k in ("WangHttp","WangHttps"))
 PY
 lock_hash="$(shasum -a256 "$scratch/app/wang.lock")"
 printf "exact v3 lock %s\n" "$lock_hash"

@@ -1,7 +1,7 @@
 // Optional verified native HTTPS adapter. No credential or TLS in the root.
-import elasticsearch;
-import http;
-import https;
+import Elasticsearch;
+import WangHttp;
+import WangHttps;
 
 pub class Endpoint {
     private readonly valid:bool;
@@ -44,10 +44,10 @@ pub fn NewEndpoint(trustedName:string,dialEndpoint:string,index:string,caDer:byt
     var origin="";var valid=false;
     const colon=dialEndpoint.IndexOf(":");
     if(ValidName(trustedName)&&dialEndpoint.AsBytes().Len()<=32&&colon>0&&colon+1<dialEndpoint.Len()&&caDer.Len()>=1&&caDer.Len()<=16384&&timeoutMs>=1&&timeoutMs<=60000&&maxResponseBytes>=128&&maxResponseBytes<=4194304){
-        const plan=elasticsearch.PlanGet(index,"probe",1);
+        const plan=Elasticsearch.PlanGet(index,"probe",1);
         if(plan.Ok){
             origin="https://"+trustedName+":"+dialEndpoint.Substr(colon+1,dialEndpoint.Len()-colon-1);
-            const admitted=http.PrepareHttpsBytesRequest("GET",origin+plan.Path,Map.New(),Bytes.New(0),dialEndpoint,trustedName);
+            const admitted=WangHttp.PrepareHttpsBytesRequest("GET",origin+plan.Path,Map.New(),Bytes.New(0),dialEndpoint,trustedName);
             valid=admitted.Ok;
         }
     }
@@ -72,30 +72,30 @@ fn JsonMedia(value:string)->bool{
     const media=value.Trim().ToLower();
     return media=="application/json"||media=="application/json; charset=utf-8"||media=="application/json;charset=utf-8";
 }
-fn Send(endpoint:Endpoint,scheme:string,token:string,plan:elasticsearch.OperationPlan)->Response{
+fn Send(endpoint:Endpoint,scheme:string,token:string,plan:Elasticsearch.OperationPlan)->Response{
     if(!endpoint.valid||!plan.Ok){return Failure("invalid endpoint or operation",false,false,0);}
     if(!ValidCredential(scheme,token)){return Failure("invalid authorization",false,false,0);}
     const body=plan.Body.AsBytes();
-    if(plan.Method!="GET"&&!elasticsearch.CheckedJsonObject(body,1048576)){return Failure("invalid request JSON",false,false,0);}
+    if(plan.Method!="GET"&&!Elasticsearch.CheckedJsonObject(body,1048576)){return Failure("invalid request JSON",false,false,0);}
     var headers:Map<string,string> =Map.New();
     headers.Set("Accept","application/json");headers.Set("Accept-Encoding","identity");headers.Set("Authorization",scheme+" "+token);
     if(plan.Method!="GET"){headers.Set("Content-Type","application/json");}
-    const result=https.FetchBytesBounded(plan.Method,endpoint.origin+plan.Path,headers,body,endpoint.dial,endpoint.name,endpoint.cert,endpoint.timeout,endpoint.responseLimit);
+    const result=WangHttps.FetchBytesBounded(plan.Method,endpoint.origin+plan.Path,headers,body,endpoint.dial,endpoint.name,endpoint.cert,endpoint.timeout,endpoint.responseLimit);
     if(!result.TransportOk){return Failure("HTTPS transport failure",false,result.UnknownOutcome,result.Response.Status);}
     const status=result.Response.Status;
     const expected=status==200||(plan.Method=="PUT"&&status==201);
     if(!result.Response.Ok||!expected){return Failure("unexpected HTTP status",true,plan.Method=="PUT",status);}
     if(!result.Response.Headers.Has("content-type")||!JsonMedia(result.Response.Headers.Get("content-type"))){return Failure("unexpected response media",true,true,status);}
     if(result.Response.Headers.Has("content-encoding")&&result.Response.Headers.Get("content-encoding").Trim().ToLower()!="identity"){return Failure("unsupported response coding",true,true,status);}
-    if(!elasticsearch.CheckedJsonObject(result.Response.Body,endpoint.responseLimit)){return Failure("invalid JSON response",true,true,status);}
+    if(!Elasticsearch.CheckedJsonObject(result.Response.Body,endpoint.responseLimit)){return Failure("invalid JSON response",true,true,status);}
     return new Response{Ok:true,TransportOk:true,UnknownOutcome:false,Status:status,Body:result.Response.Body.AsString(),Error:""};
 }
 pub fn GetVerified(endpoint:Endpoint,scheme:string,token:string,id:string)->Response{
-    return Send(endpoint,scheme,token,elasticsearch.PlanGet(endpoint.index,id,1048576));
+    return Send(endpoint,scheme,token,Elasticsearch.PlanGet(endpoint.index,id,1048576));
 }
 pub fn IndexVerified(endpoint:Endpoint,scheme:string,token:string,id:string,document:string)->Response{
-    return Send(endpoint,scheme,token,elasticsearch.PlanIndex(endpoint.index,id,document,1048576));
+    return Send(endpoint,scheme,token,Elasticsearch.PlanIndex(endpoint.index,id,document,1048576));
 }
 pub fn SearchVerified(endpoint:Endpoint,scheme:string,token:string,query:string)->Response{
-    return Send(endpoint,scheme,token,elasticsearch.PlanSearch(endpoint.index,query,1048576));
+    return Send(endpoint,scheme,token,Elasticsearch.PlanSearch(endpoint.index,query,1048576));
 }

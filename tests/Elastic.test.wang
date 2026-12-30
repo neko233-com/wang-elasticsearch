@@ -1,41 +1,41 @@
-import "../src/Lib.wang" as es;
+import "../src/Lib.wang" as Elasticsearch;
 
 @Test
 fn RequestPaths() {
-    var config = es.NewClient("localhost", 9200, 4096, 1000);
+    var config = Elasticsearch.NewClient("localhost", 9200, 4096, 1000);
     Assert(config.Ok);
-    var get = es.BuildGet(config, "games", "a/b?x%中");
+    var get = Elasticsearch.BuildGet(config, "games", "a/b?x%中");
     Assert(get.Ok);
     Assert(get.Wire.StartsWith("GET /games/_doc/a%2Fb%3Fx%25%E4%B8%AD HTTP/1.1\r\n"));
-    Assert(!es.BuildGet(config, "a/b", "123").Ok);
-    Assert(!es.BuildGet(config, "Games", "123").Ok);
-    Assert(!es.BuildGet(config, "games", "..").Ok);
-    Assert(!es.NewClient("localhost\r\nX-Hack: yes", 9200, 4096, 1000).Ok);
+    Assert(!Elasticsearch.BuildGet(config, "a/b", "123").Ok);
+    Assert(!Elasticsearch.BuildGet(config, "Games", "123").Ok);
+    Assert(!Elasticsearch.BuildGet(config, "games", "..").Ok);
+    Assert(!Elasticsearch.NewClient("localhost\r\nX-Hack: yes", 9200, 4096, 1000).Ok);
 }
 @Test
 fn JsonRequests() {
-    var config = es.NewClient("127.0.0.1", 9200, 4096, 1000);
-    var search = es.BuildSearch(config, "games", r#"{"query":{"match_all":{}}}"#);
+    var config = Elasticsearch.NewClient("127.0.0.1", 9200, 4096, 1000);
+    var search = Elasticsearch.BuildSearch(config, "games", r#"{"query":{"match_all":{}}}"#);
     Assert(search.Ok); Assert(search.Wire.StartsWith("POST /games/_search HTTP/1.1"));
     Assert(search.Wire.Contains("Content-Type: application/json\r\n"));
     Assert(search.Wire.Contains("Content-Length: 26\r\n"));
-    Assert(!es.BuildSearch(config, "games", "bad").Ok);
-    Assert(!es.BuildSearch(config, "games", "[]").Ok);
-    var doc = es.BuildIndex(config, "games", "id", r#"{"name":"中"}"#);
+    Assert(!Elasticsearch.BuildSearch(config, "games", "bad").Ok);
+    Assert(!Elasticsearch.BuildSearch(config, "games", "[]").Ok);
+    var doc = Elasticsearch.BuildIndex(config, "games", "id", r#"{"name":"中"}"#);
     Assert(doc.Ok); Assert(doc.Wire.StartsWith("PUT /games/_doc/id HTTP/1.1"));
     Assert(doc.Wire.Contains("Content-Length: 14\r\n"));
 }
 
 // Local fixture writes a response on a live TCP stream before handing the client socket
 // off for the request. No external cluster is used.
-fn RoundTrip(response: string, limit: int32) -> es.Response {
+fn RoundTrip(response: string, limit: int32) -> Elasticsearch.Response {
     var listener = Net.TcpListen("127.0.0.1:0");
     var client = Net.TcpConnect(Net.LocalAddr(listener));
     var peer = Net.TcpAccept(listener);
     Net.SetTimeout(peer, 1500);
     Net.TcpSend(peer, response);
-    var config = es.NewClient("127.0.0.1", 9200, limit, 1500);
-    var result = es.GetOnSocket(client, config, "games", "a/b");
+    var config = Elasticsearch.NewClient("127.0.0.1", 9200, limit, 1500);
+    var result = Elasticsearch.GetOnSocket(client, config, "games", "a/b");
     var request = "";
     while (!request.Contains("\r\n\r\n")) {
         var chunk = Net.TcpRecv(peer, 1024);

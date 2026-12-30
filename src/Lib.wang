@@ -1,4 +1,4 @@
-import jsonwire;
+import JsonWire;
 
 pub class Client {
     Ok: bool;
@@ -70,7 +70,7 @@ fn JsonObject(data: bytes, limit: int32) -> bool {
     var i: int32 = 0;
     while (i < data.Len() && (data[i] == 32 || data[i] == 9 || data[i] == 10 || data[i] == 13)) { i += 1; }
     if (i == data.Len() || data[i] != 123) { return false; }
-    return jsonwire.scan_window(data, 0, data.Len(), limit, 64, 1000000).ok;
+    return JsonWire.scan_window(data, 0, data.Len(), limit, 64, 1000000).ok;
 }
 // Typed pure operations share the exact same path/body validation between
 // plaintext compatibility and the optional verified HTTPS adapter. Plans are
@@ -108,7 +108,7 @@ pub fn CheckedJsonObject(data:bytes,limit:int32)->bool {
     var pos:int32=0;
     while(pos<data.Len()&&(data[pos]==32||data[pos]==9||data[pos]==10||data[pos]==13)){pos+=1;}
     if(pos>=data.Len()||data[pos]!=123){return false;}
-    return jsonwire.scan_unique_keys_window(data,0,data.Len(),limit,64,262144,4096).ok;
+    return JsonWire.scan_unique_keys_window(data,0,data.Len(),limit,64,262144,4096).ok;
 }
 fn InvalidRequest() -> Request { return new Request { Ok: false, Wire: "" }; }
 fn Build(client:Client,plan:OperationPlan)->Request {

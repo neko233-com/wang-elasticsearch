@@ -77,3 +77,7 @@ Optional [verified HTTPS child](https/README.md) provides fixed-index Get/Index/
 with explicitly trusted name, numeric dial endpoint and DER CA, caller-issued
 ApiKey/Bearer after verified TLS, no redirect/retry/downgrade; root remains local
 plaintext compatibility. Actual exact cold stock0 installed synthetic native22/22 (Linux amd64 target guest on physical AArch64 Kiri), four-row lock unchanged, no external archive/toolchain or real cluster; see child exact receipt.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Elasticsearch`, `ElasticsearchHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 7/7 existing local synthetic VM tests, optional HTTPS local same-candidate graph 10/340/52 ownership clean. No actual cloud/service or new native/TLS peer acceptance.

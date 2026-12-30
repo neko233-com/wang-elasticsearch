@@ -4,6 +4,6 @@ version="0.1.0"
 entry="src/Lib.wang"
 description="Optional bounded verified HTTPS adapter for fixed Elasticsearch operations"
 [dependencies]
-elasticsearch={ git="https://github.com/neko233-com/wang-elasticsearch", branch="main" }
-http={ git="https://github.com/neko233-com/wang-http", branch="main" }
-https={ git_package={ origin="https://github.com/neko233-com/wang-http", branch="main", subdir="https" } }
+Elasticsearch={ git="https://github.com/neko233-com/wang-elasticsearch", branch="main" }
+WangHttp={ git="https://github.com/neko233-com/wang-http", branch="main" }
+WangHttps={ git_package={ origin="https://github.com/neko233-com/wang-http", branch="main", subdir="https" } }

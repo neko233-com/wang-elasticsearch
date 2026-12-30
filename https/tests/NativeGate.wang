@@ -1,14 +1,14 @@
-import adapter;
-import fs;
+import ElasticsearchHttps;
+import FileSystem;
 
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),3);
-    const mode=args[0];const dial=args[1];const cert=Crypto.HexDecodeBytes(fs.read_bytes(args[2]));
+    const mode=args[0];const dial=args[1];const cert=Crypto.HexDecodeBytes(FileSystem.read_bytes(args[2]));
     var name="localhost";if(mode=="wrong_name"){name="wrong.fixture";}
     var index="games";if(mode=="invalid_index"){index="_all";}
     var endpointDial=dial;if(mode=="invalid_scope"){endpointDial="localhost:1234";}
     var timeout:int32=1200;if(mode=="stall"){timeout=250;}
-    const endpoint=adapter.NewEndpoint(name,endpointDial,index,cert,timeout,1024);
+    const endpoint=ElasticsearchHttps.NewEndpoint(name,endpointDial,index,cert,timeout,1024);
     var scheme="ApiKey";var token="aWQ6c2VjcmV0";if(mode=="search"){scheme="Bearer";token="fixture.bearer";}if(mode=="invalid_auth"){token="bad\r\nInjected: x";}
     const result=Perform(mode,endpoint,scheme,token);
     if(mode=="get"||mode=="index"||mode=="search"){
@@ -28,15 +28,15 @@ fn main(){
     Io.Println("PASS "+mode);
 }
 
-fn Perform(mode:string,endpoint:adapter.Endpoint,scheme:string,token:string)->adapter.Response{
+fn Perform(mode:string,endpoint:ElasticsearchHttps.Endpoint,scheme:string,token:string)->ElasticsearchHttps.Response{
     if(mode=="index"||mode=="status"||mode=="redirect"||mode=="truncated"||mode=="bad_json"||mode=="duplicate_json"||mode=="duplicate_media"||mode=="duplicate_coding"||mode=="trailer_media"||mode=="wrong_media"||mode=="wrong_coding"||mode=="oversize"||mode=="stall"){
-        return adapter.IndexVerified(endpoint,scheme,token,"id中",r#"{"n":9223372036854775807,"name":"中"}"#);
+        return ElasticsearchHttps.IndexVerified(endpoint,scheme,token,"id中",r#"{"n":9223372036854775807,"name":"中"}"#);
     }else if(mode=="search"){
-        return adapter.SearchVerified(endpoint,scheme,token,r#"{"query":{"match_all":{}}}"#);
+        return ElasticsearchHttps.SearchVerified(endpoint,scheme,token,r#"{"query":{"match_all":{}}}"#);
     }else if(mode=="invalid_document"){
-        return adapter.IndexVerified(endpoint,scheme,token,"id",r#"{"a":1,"\u0061":2}"#);
+        return ElasticsearchHttps.IndexVerified(endpoint,scheme,token,"id",r#"{"a":1,"\u0061":2}"#);
     }else{
         var id="a/b?x%中";if(mode=="invalid_id"){id="..";}
-        return adapter.GetVerified(endpoint,scheme,token,id);
+        return ElasticsearchHttps.GetVerified(endpoint,scheme,token,id);
     }
 }

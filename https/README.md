@@ -74,3 +74,7 @@ oversize/stall/truncated. No external service, real credentials, cluster
 durability, other platforms, VM/WBC TLS, or physical x64 throughput claim.
 The historical HTTP root WBC E_VIRTUAL_SIGNATURE predispatch issue remains
 separate; no WBC acceptance claimed here. Owned scratch/container cleaned.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `Elasticsearch`, `ElasticsearchHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 7/7 existing local synthetic VM tests, optional HTTPS local same-candidate graph 10/340/52 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
