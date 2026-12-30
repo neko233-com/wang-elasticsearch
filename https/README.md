@@ -78,3 +78,7 @@ separate; no WBC acceptance claimed here. Owned scratch/container cleaned.
 ## Canonical migration receipt
 
 Current source requires PascalCase aliases `Elasticsearch`, `ElasticsearchHttps`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 7/7 existing local synthetic VM tests, optional HTTPS local same-candidate graph 10/340/52 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+
+## Exact canonical installed receipt
+
+Current immutable public source 9ddbe76f5fd493358c4cc505da98c8802df3dccf, exact application v3 lock 9241a20945b7b3580f9b07dac1bdd49ddf87265d489ea151524f210c0bdf5073 unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 11 module(s), 341 function(s), 52 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
