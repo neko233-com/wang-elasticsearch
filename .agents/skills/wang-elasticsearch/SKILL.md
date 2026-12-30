@@ -8,11 +8,11 @@ description: "Build and send bounded Elasticsearch HTTP request descriptors."
 Use the exact package API, not a guessed standard-library equivalent.
 
 - Package: `wang-elasticsearch`, manifest version `0.1.0`, entry `src/Lib.wang`.
-- Source revision: `546255b6596acf6fc4befed074c7df117cec054d` (reviewed source, not a release tag).
+- Source revision: `9ddbe76f5fd493358c4cc505da98c8802df3dccf` (reviewed source, not a release tag).
 - Catalog source evidence: `546255b6596acf6fc4befed074c7df117cec054d` (historical proof may differ from the source revision).
 - Declared dependency aliases: none. Preserve a checked lock and the configured shared cache.
 - Read `wang.toml`, `src/Lib.wang`, and `README.md` before implementing a consumer; exact signatures and limitations live there. Relative imports are case-sensitive.
-- For a new consumer, the named-ref descriptor is `elasticsearch = { git = "https://github.com/neko233-com/wang-elasticsearch", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import elasticsearch;`. Do not silently update an existing lock.
+- For a new consumer, the named-ref descriptor is `Elasticsearch = { git = "https://github.com/neko233-com/wang-elasticsearch", branch = "main" }` under `[dependencies]`. Verify the resolved commit against the source you reviewed and retain its exact lock. Import with `import Elasticsearch;`. Do not silently update an existing lock.
 
 ## Choose the API
 
@@ -33,3 +33,5 @@ Use the exact package API, not a guessed standard-library equivalent.
 - Pure shared `PlanGet`, `PlanIndex`, `PlanSearch`, `CheckedJsonObject` reuse exact paths and bounded object validation. Strict VM/native targeted1/1 and prior6/6 each. Read optional HTTPS child skill for fixed index, independent trusted endpoint and no automatic replay.
 
 - Optional official stock0 HTTPS actual22/22 on exact cold four-row graph, fixed-index request/credential policy and unknown/no replay. Native Linux amd64 target guest on AArch64 Kiri, no real cluster or WBC TLS. See child immutable receipt.
+
+- Exact canonical current source 9ddbe76f5fd493358c4cc505da98c8802df3dccf, HTTP efa2511; CWANG=0 strict retirement19f primary root 7/7 local VM actual and HTTPS local graph 10/340/52 ownership clean. Historical native/cloud/service proofs stay version-scoped.
